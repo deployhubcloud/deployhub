@@ -9,10 +9,12 @@ import { Queue } from "bullmq";
 import { redisclient, redisConnect } from "./src/configs/redis.js";
 import { RateLimiterRedis } from "rate-limiter-flexible";
 import geoip from "geoip-lite";
+import { createProjectRouteResolver, normalizeRoutingDomain } from "./src/utils/getProjectDetails.js";
 const { lookup } = geoip;
 
 
 dotenv.config();
+const resolveProjectRoute = createProjectRouteResolver(redisclient, process.env);
 await redisConnect();
 
 const app = express();
@@ -121,20 +123,6 @@ httpProxyServer.on("proxyReq", forwardRealIp);
 wsProxyServer.on("proxyReqWs", forwardRealIp);
 
 
-const domainCache = new Map();
-const CACHE_TTL = 30_000;
-
-function setCache(key, value) {
-    domainCache.set(key, { value, expires: Date.now() + CACHE_TTL });
-}
-function getCache(key) {
-    const entry = domainCache.get(key);
-    if (!entry) return null;
-    if (Date.now() > entry.expires) { domainCache.delete(key); return null; }
-    return entry.value;
-}
-
-
 const limiters = {
     free: new RateLimiterRedis({
         storeClient: redisclient,
@@ -178,43 +166,15 @@ const burstLimiters = {
 };
 
 
-function getSubdomain(domain, root) {
-    const cleanDomain = domain.replace(/^\\+/, '');
-    if (!cleanDomain.endsWith(root)) return null;
-    const withoutRoot = cleanDomain.slice(0, -(root.length + 1));
-    return withoutRoot || null;
-}
-
 async function resolveDomain(domain) {
-    const cached = getCache(domain);
-    if (cached) return cached;
+    const project = await resolveProjectRoute(domain);
+    if (!project) return null;
 
-    const subdomain = getSubdomain(domain, "deployhub.online");
-    if (subdomain) {
-        const project = await redisclient.hgetall(`deployhub:users:subdomain:${subdomain}`);
-        if (project?.port) {
-            const resolved = {
-                target: `http://127.0.0.1:${project.port}`,
-                projectId: project.projectId || null,
-                plan: project.plan || null
-            };
-            setCache(domain, resolved);
-            return resolved;
-        }
-    }
-
-    const custom = await redisclient.hgetall(`deployhub:users:customdomain:${domain}`);
-    if (custom?.port) {
-        const resolved = {
-            target: `http://127.0.0.1:${custom.port}`,
-            projectId: custom.projectId || null,
-            plan: custom.plan || null
-        };
-        setCache(domain, resolved);
-        return resolved;
-    }
-
-    return null;
+    return {
+        target: `http://127.0.0.1:${project.port}`,
+        projectId: project.projectId,
+        plan: Object.hasOwn(limiters, project.plan) ? project.plan : "free",
+    };
 }
 
 
@@ -360,14 +320,13 @@ setInterval(async () => {
 
 app.use(async (req, res) => {
     try {
-        const host = req.headers.host?.toLowerCase();
-        if (!host) return res.status(400).send("Invalid host");
-        const cleanDomain = host.replace(/^\\+/, '');
+        const domain = normalizeRoutingDomain(req.headers.host);
+        if (!domain) return res.status(400).send("Invalid host");
 
-        const resolved = await resolveDomain(cleanDomain);
+        const resolved = await resolveDomain(domain);
         if (!resolved) return res.status(404).send("Domain not configured");
 
-        const plan = resolved.plan || "free";
+        const plan = resolved.plan;
         await limiters[plan].consume(resolved.projectId);
         await burstLimiters[plan].consume(resolved.projectId);
 
@@ -404,10 +363,10 @@ app.use(async (req, res) => {
 
 server.on("upgrade", async (req, socket, head) => {
     try {
-        const host = req.headers.host?.toLowerCase();
-        if (!host) return socket.destroy();
+        const domain = normalizeRoutingDomain(req.headers.host);
+        if (!domain) return socket.destroy();
 
-        const resolved = await resolveDomain(host);
+        const resolved = await resolveDomain(domain);
         if (!resolved) return socket.destroy();
 
         trackRequest(resolved.projectId);
