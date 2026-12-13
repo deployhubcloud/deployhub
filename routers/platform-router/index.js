@@ -15,7 +15,8 @@ app.use(compression());
 
 app.get("/health", (req, res) => {
   res.status(200).json({
-    status: "ok"
+    status: "ok",
+    timestamp: new Date().toISOString(),
   });
 });
 
