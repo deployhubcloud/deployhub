@@ -176,7 +176,7 @@ export const buildWorker = new Worker(QUEUE_NAMES.BUILD, async (job) => {
         logger.write(`cloning repo ${project.repoUrl}`)
 
         try {
-            await GitCloner.clone({ repoUrl: project.repoUrl, branch: project.branch, targetPath: buildFilePath, githubToken: userGithubAcessToken, folderName: project.rootDirectory })
+            GitCloner.clone({ repoUrl: project.repoUrl, branch: project.branch, targetPath: buildFilePath, githubToken: userGithubAcessToken, folderName: project.rootDirectory })
 
         } catch (error) {
             switch (error.code) {

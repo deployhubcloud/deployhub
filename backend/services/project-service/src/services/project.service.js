@@ -40,7 +40,6 @@ const assertIncomingProjectConsistency = (body) => {
     const isMicroservice = body.isMicroservice === true;
 
     if (isMicroservice && subdomain) {
-        console.log(subdomain)
         throw new AppError('Microservice projects cannot have a public subdomain', 400);
     }
 

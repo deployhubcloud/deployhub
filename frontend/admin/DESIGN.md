@@ -1,6 +1,6 @@
 # Admin workspace design
 
-This revision replaces the previous full-height sidebar and uniform card dashboard with global top navigation and workspaces organized around the task at hand. It retains Dashboard-Revamp's ten palettes, with Slate as the default.
+This revision replaces the previous full-height sidebar and uniform card dashboard with global top navigation and workspaces organized around the task at hand. It uses the same Light and Dark themes as Dashboard-Revamp, with Dark as the default.
 
 ## Interaction references
 
@@ -24,6 +24,6 @@ These are interaction references. The composition, branding and implementation a
 
 ## Verification
 
-ESLint and Vite production build pass. Browser checks cover the existing auth/edit/permission workflows and the new previews, selected CSV contents, saved-view persistence/removal, sorting, density, board switching, mobile navigation, fleet inspection, timeline switching and all ten palettes. Layout checks cover 390, 768 and 1440 pixels.
+ESLint and Vite production build pass. Browser checks cover the existing auth/edit/permission workflows and the new previews, selected CSV contents, saved-view persistence/removal, sorting, density, board switching, mobile navigation, fleet inspection, timeline switching and appearance controls. Layout checks cover 390, 768 and 1440 pixels.
 
 Browser tests use intercepted API fixtures. Application code contains no fixture fallback; live integration still requires the admin service and downstream infrastructure.
