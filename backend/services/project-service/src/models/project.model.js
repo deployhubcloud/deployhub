@@ -186,6 +186,8 @@ projectschema.index(
         }
     }
 );
+projectschema.index({ subdomain: 1, isMicroservice: 1 });
+projectschema.index({ customDomains: 1 });
 projectschema.index({ userId: 1, paymentStatus: 1, createdAt: -1 });
 
 

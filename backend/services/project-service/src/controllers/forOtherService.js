@@ -1,4 +1,20 @@
-import { getProjectById, getProjectNotificationSettingsById } from "../services/forOtherService.js";
+import { getProjectById, getProjectNotificationSettingsById, getProjectRoutingByDomain } from "../services/forOtherService.js";
+
+export const getProjectRoutingByDomainController = async (req, res) => {
+    const domain = req.params.domain.toLowerCase();
+    if (domain.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain)) {
+        return res.status(400).json({ message: 'Invalid domain' });
+    }
+
+    try {
+        const route = await getProjectRoutingByDomain(domain);
+        if (!route) return res.status(404).json({ message: 'Domain not configured' });
+        return res.json(route);
+    } catch (error) {
+        console.error('Project routing lookup failed:', error);
+        return res.status(500).json({ message: 'Internal server error' });
+    }
+};
 
 
 export const getProjectByIdController = async (req, res) => {
