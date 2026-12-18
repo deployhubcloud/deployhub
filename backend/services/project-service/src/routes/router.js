@@ -1,6 +1,6 @@
 import express from 'express';
 import { createProject } from '../controllers/createProject.js';
-import { paymentInitController, paymentVerifyController } from '../controllers/payment.controller.js';
+import { paymentQuoteController, paymentInitController, paymentVerifyController } from '../controllers/payment.controller.js';
 import { createProjectValidator, paymentInitValidator, paymentVerifyValidator } from '../validators/createProject.js';
 import { internalApiCallMiddleware } from '../../../../shared/middlewares/interalApiCall.js';
 import { project_env } from '../lib/env.js';
@@ -31,6 +31,7 @@ const projectRouter = express.Router();
 
 projectRouter.post('/projects', rateLimitMiddleware('project', 'createFreeProject', 'You have exceeded the rate limit for creating free projects.', getRedis), createProjectValidator, createProject);
 projectRouter.get('/projects', getProjectsController);
+projectRouter.post('/payment/quote', paymentQuoteController);
 projectRouter.post('/payment/init', paymentInitValidator, paymentInitController);
 projectRouter.post('/payment/verify', paymentVerifyValidator, paymentVerifyController);
 projectRouter.get('/for-other-service/:projectId', internalApiCallMiddleware({ secret: project_env.INTERNAL_SERVICE_TALKING_SECRET }), getProjectByIdController);

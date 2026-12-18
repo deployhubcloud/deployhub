@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+    createRedeemCodeController,
     deleteBuildController,
     deleteDeploymentController,
     deleteProjectBuildsController,
@@ -18,6 +19,7 @@ const router = Router();
 
 router.use(requirePermission(PERMISSIONS.PROJECTS_READ));
 
+router.post('/redeem-codes', requirePermission(PERMISSIONS.PROJECTS_WRITE), createRedeemCodeController);
 router.get('/', listProjectsController);
 router.delete(
     '/builds/:buildId',

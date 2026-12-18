@@ -1,3 +1,4 @@
+import { generateRedeemCode } from '../services/redeemCode.service.js';
 import express from 'express';
 import { internalApiCallMiddleware } from '../../../../shared/middlewares/interalApiCall.js';
 import { project_env } from '../lib/env.js';
@@ -13,6 +14,14 @@ import {
 
 const adminProjectsRouter = express.Router();
 const adminInternal = internalApiCallMiddleware({ secret: project_env.INTERNAL_SERVICE_TALKING_SECRET });
+
+adminProjectsRouter.post('/redeem-codes', adminInternal, async (req, res) => {
+    try {
+        return res.status(201).json(await generateRedeemCode(req.body?.percent));
+    } catch (error) {
+        return res.status(error.status || 500).json({ message: error.msg || 'Could not generate redeem code.' });
+    }
+});
 
 adminProjectsRouter.get('/stats', adminInternal, projectStatsAdminController);
 adminProjectsRouter.get('/projects', adminInternal, listProjectsAdminController);

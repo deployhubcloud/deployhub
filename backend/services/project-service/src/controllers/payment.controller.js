@@ -1,3 +1,4 @@
+import { pricePaidProject } from '../services/redeemCode.service.js';
 import { validationResult } from 'express-validator';
 import {
     initPaidProjectPayment,
@@ -12,6 +13,14 @@ const sendError = (res, error) => {
     });
 };
 
+export const paymentQuoteController = async (req, res) => {
+    try {
+        return res.json(await pricePaidProject(req.body));
+    } catch (error) {
+        return sendError(res, error);
+    }
+};
+
 export const paymentInitController = async (req, res) => {
     try {
         const errors = validationResult(req);
@@ -22,10 +31,27 @@ export const paymentInitController = async (req, res) => {
             });
         }
 
-        const { order, amount, plan, months } = await initPaidProjectPayment(req.user._id, req.body);
+        const { project, order, amount, plan, months } = await initPaidProjectPayment(req.user._id, req.body);
+
+        if (project) {
+            return res.status(201).json({
+                success: true,
+                message: 'Redeem code applied. Paid project created and queued',
+                paymentRequired: false,
+                projectId: project._id,
+                status: project.status,
+                project,
+                orderId: order.orderId,
+                amount,
+                currency: 'INR',
+                plan,
+                months,
+            });
+        }
 
         return res.status(201).json({
             success: true,
+            paymentRequired: true,
             message: 'Payment order created',
             id: order.id,
             orderId: order.id,

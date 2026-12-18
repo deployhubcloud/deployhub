@@ -1,3 +1,4 @@
+import { pricePaidProject } from './redeemCode.service.js';
 import axios from 'axios';
 import crypto from 'crypto';
 import { getUserNetworkName } from '../../../../shared/utils/getUserNetworkName.js';
@@ -201,11 +202,6 @@ const verifyRazorpaySignature = ({ orderId, paymentId, signature }) => {
     );
 };
 
-const planAmountInPaise = (planName, months) => {
-    const amount = Number(plans[planName]?.price || 0) * months * 100;
-    return Math.round(amount);
-};
-
 const queueProjectBuild = async (project) => {
     await buildQueue.add(QUEUE_NAMES.BUILD, {
         projectId: project._id,
@@ -325,9 +321,26 @@ export const initPaidProjectPayment = async (userId, body) => {
     }
     assertPlanAllowsProject(planName, normalized.projectType);
 
-    const amount = planAmountInPaise(planName, months);
-    if (amount <= 0) {
-        throw new AppError('Payment amount must be greater than zero', 400);
+    const pricing = await pricePaidProject(body);
+    const { amount } = pricing;
+    if (amount === 0 && pricing.discountPercent === 100) {
+        const order = new CompletedOrder({
+            userId,
+            orderId: `redeem_${randomUUID()}`,
+            plan: planName,
+            months,
+            ...pricing,
+            status: 'completed',
+        });
+        const { project } = await createProjectForPlan(userId, body, {
+            planName,
+            months,
+            paymentStatus: 'paid',
+            paymentId: order._id,
+        });
+        order.projectId = project._id;
+        await order.save();
+        return { project, order, amount, plan: planName, months };
     }
 
     const receipt = `project_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -346,7 +359,7 @@ export const initPaidProjectPayment = async (userId, body) => {
         orderId: order.id,
         projectData: body,
         months,
-        amount,
+        ...pricing,
         plan: planName,
         status: 'pending',
     });
@@ -398,6 +411,9 @@ export const verifyPaidProjectPayment = async (userId, body) => {
         razorpayPaymentId: paymentId,
         razorpaySignature: signature,
         months: pendingOrder.months,
+        originalAmount: pendingOrder.originalAmount,
+        redeemCode: pendingOrder.redeemCode,
+        discountPercent: pendingOrder.discountPercent,
         amount: pendingOrder.amount,
         plan: pendingOrder.plan,
         projectId: project._id,

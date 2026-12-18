@@ -108,3 +108,8 @@ export async function listProjectHistory(projectId, type, params = {}) {
     const { data } = await client.get('/admin/' + type, { params: { projectId, page, limit } });
     return data;
 }
+
+export async function createRedeemCode(percent) {
+    const { data } = await projectClient().post('/admin/redeem-codes', { percent });
+    return data;
+}

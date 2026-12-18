@@ -106,3 +106,13 @@ export const deleteDeploymentController = async (req, res) => {
         });
     }
 };
+
+export const createRedeemCodeController = async (req, res) => {
+    try {
+        return res.status(201).json(await projectsService.createRedeemCode(req.body?.percent));
+    } catch (error) {
+        return res.status(error.response?.status || 500).json({
+            message: error.response?.data?.message || 'Could not generate redeem code.',
+        });
+    }
+};

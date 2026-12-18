@@ -418,6 +418,33 @@ function NewProjectForm({ plans }) {
   const isStatic = selectedType === 'static'
   const microserviceEnabled = !isStatic && form.isMicroservice
   const isPaid = plan !== 'free'
+  const [redeemCode, setRedeemCode] = useState('')
+  const [quote, setQuote] = useState(null)
+  const code = redeemCode.trim().toUpperCase()
+  const quoteKey = JSON.stringify([plan, months, code])
+  const currentQuote = isPaid && code && quote?.key === quoteKey ? quote : null
+
+  const requiresPayment = isPaid && currentQuote?.amount !== 0
+
+  useEffect(() => {
+    if (!isPaid || !code) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.post('/project/payment/quote',
+          { plan, months, redeemCode: code }, { signal: controller.signal })
+        if (!controller.signal.aborted) setQuote({ key: quoteKey, ...data })
+      } catch (error) {
+        if (!controller.signal.aborted) setQuote({ key: quoteKey,
+          error: error.response?.data?.message || 'Could not check redeem code.' })
+      }
+    }, 400)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [isPaid, code, plan, months, quoteKey])
+
   const isGitHubUser = user && user.provider === 'github'
   const runtimeConfig = RUNTIME_VERSIONS[selectedType]
 
@@ -496,6 +523,9 @@ function NewProjectForm({ plans }) {
 
   const validateStep = (idx) => {
     const errors = {}
+    if ((idx === 0 || idx === 4) && isPaid && code && !currentQuote?.discountPercent) {
+      errors.payment = currentQuote?.error || 'Wait for the redeem code to be checked.'
+    }
     switch (idx) {
       case 0:
         if (!allowedTypes.includes(selectedType))
@@ -548,7 +578,7 @@ function NewProjectForm({ plans }) {
           (!form.telegramBotToken.trim() || !form.telegramChatId.trim())
         )
           errors.telegram = 'Telegram bot token and chat ID are required.'
-        if (isPaid && !razorpayKey) errors.payment = 'Payment configuration missing.'
+        if (requiresPayment && !razorpayKey) errors.payment = 'Payment configuration missing.'
         break
       default:
         break
@@ -572,8 +602,12 @@ function NewProjectForm({ plans }) {
     setCreated(null)
     try {
       if (isPaid) {
-        if (!razorpayLoaded) throw new Error('Payment gateway is still loading.')
-        const { data: order } = await api.post('/project/payment/init', previewPayload)
+        if (requiresPayment && !razorpayLoaded) throw new Error('Payment gateway is still loading.')
+        const { data: order } = await api.post('/project/payment/init', { ...previewPayload, redeemCode: code || undefined })
+        if (order.paymentRequired === false) {
+          setCreated(order)
+          return
+        }
         await new Promise((resolve, reject) => {
           const checkout = new window.Razorpay({
             key: razorpayKey,
@@ -724,10 +758,20 @@ function NewProjectForm({ plans }) {
               )
             })}
           </div>
+          <label className="mt-4 block text-sm">
+            Redeem code (optional)
+            <input className="mt-1 block w-full rounded-lg border bg-transparent px-3 py-2"
+              value={redeemCode} maxLength={40} autoComplete="off" spellCheck={false}
+              onChange={(event) => setRedeemCode(event.target.value)} />
+          </label>
+          {code && <p className="mt-2 text-sm" role="status">
+            {currentQuote?.error || (currentQuote?.discountPercent
+              ? `${currentQuote.discountPercent}% discount applied` : 'Checking redeem code...')}
+          </p>}
           <p className="mt-3 text-xs text-slate-600">
-            Total today:{' '}
+            {code && !currentQuote?.discountPercent ? 'Plan total:' : 'Total today:'}{' '}
             <span className="font-semibold text-slate-900">
-              ₹{(Number(plans[plan].price) * months).toFixed(2)}
+              ₹{(currentQuote?.discountPercent ? currentQuote.amount / 100 : Number(plans[plan].price) * months).toFixed(2)}
             </span>
           </p>
         </div>
@@ -1165,6 +1209,9 @@ function NewProjectForm({ plans }) {
         <h3 className="text-sm font-semibold text-slate-900">Review</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <Row k="Plan" v={`${plans[plan].name}${isPaid ? ` · ${months}mo` : ''}`} />
+          {currentQuote?.discountPercent && (
+            <Row k={`Total after ${currentQuote.discountPercent}% discount`} v={`₹${(currentQuote.amount / 100).toFixed(2)}`} />
+          )}
           <Row k="Type" v={TYPE_LABELS[selectedType]} />
           <Row k="Name" v={form.projectName || '—'} />
           <Row k="Runtime" v={`${runtimeConfig.label} ${form.runtimeVersion}`} />
@@ -1310,7 +1357,7 @@ function NewProjectForm({ plans }) {
                   {submitting && (
                     <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-200 border-t-white" />
                   )}
-                  {isPaid ? 'Pay & Deploy' : 'Create Project'}
+                  {requiresPayment ? 'Pay & Deploy' : 'Create Project'}
                 </button>
               )}
             </div>
@@ -1347,7 +1394,7 @@ function NewProjectForm({ plans }) {
               {submitting && (
                 <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-200 border-t-white" />
               )}
-              {isPaid ? 'Pay & Deploy' : 'Create'}
+              {requiresPayment ? 'Pay & Deploy' : 'Create'}
             </button>
           )}
         </div>

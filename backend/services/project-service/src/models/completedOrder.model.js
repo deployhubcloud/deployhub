@@ -24,6 +24,9 @@ const completedorderschema = new mongoose.Schema({
         required: true,
         min: 1
     },
+    originalAmount: Number,
+    redeemCode: String,
+    discountPercent: Number,
     amount: {
         type: Number,
         required: true,
