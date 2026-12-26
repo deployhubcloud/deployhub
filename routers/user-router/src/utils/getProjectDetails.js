@@ -2,7 +2,7 @@ const CACHE_TTL_SECONDS = 30;
 const DOMAIN_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export function normalizeRoutingDomain(host) {
-    const domain = host?.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+    const domain = host?.toLowerCase().replace(/^\\+/, '').replace(/:\d+$/, '').replace(/\.$/, '');
     return domain && domain.length <= 253 && DOMAIN_PATTERN.test(domain) ? domain : null;
 }
 

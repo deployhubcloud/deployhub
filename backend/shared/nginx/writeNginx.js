@@ -10,10 +10,10 @@ server {
     server_name ${domain};
     location ^~ /.well-known/acme-challenge/ {
         proxy_pass ${acmeUpstream};
-        proxy_set_header Host \\$host;
-        proxy_set_header X-Real-IP \\$remote_addr;
-        proxy_set_header X-Forwarded-For \\$remote_addr;
-        proxy_set_header X-Forwarded-Proto \\$scheme;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
     location / {
         return 200 'DeployHub SSL setup in progress';
@@ -46,12 +46,12 @@ export function writeNginxConfig({
     location / {
         proxy_pass ${target};
         proxy_http_version 1.1;
-        proxy_set_header Host \\$host;
-        proxy_set_header X-Real-IP \\$remote_addr;
-        proxy_set_header X-Forwarded-For \\$remote_addr;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header Upgrade \\$http_upgrade;
-        proxy_set_header Connection \\$connection_upgrade;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
         client_max_body_size 200M;
     }`;
     }
@@ -62,13 +62,13 @@ server {
     server_name ${domain};
     location ^~ /.well-known/acme-challenge/ {
         proxy_pass ${acmeUpstream};
-        proxy_set_header Host \\$host;
-        proxy_set_header X-Real-IP \\$remote_addr;
-        proxy_set_header X-Forwarded-For \\$remote_addr;
-        proxy_set_header X-Forwarded-Proto \\$scheme;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
     location / {
-        return 301 https://\\$host\\$request_uri;
+        return 301 https://$host$request_uri;
     }
 }
 server {
